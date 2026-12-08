@@ -200,11 +200,23 @@ export function buildFitProStorageRequest() {
  * It is a strong *candidate* for free media bytes, not overall flash capacity.
  */
 export function parseFitProStorageResponse(payload) {
-  if (!payload || payload.length !== 8) return null;
-  return {
-    word0: getU32BE(payload, 0),
-    reportedBytes: getU32BE(payload, 4),
-  };
+  if (!payload || payload.length < 8) return null;
+  // Some devices (x3 balls) prepend/append extra bytes. The two 32-bit words
+  // of interest are the first pair for BG02, but a trailing-extra reply from a
+  // ball fits the same shape when we read from the END of the payload.
+  const n = payload.length;
+  const fromStart = { word0: getU32BE(payload, 0), reportedBytes: getU32BE(payload, 4) };
+  const fromEnd = n > 8
+    ? { word0: getU32BE(payload, n - 8), reportedBytes: getU32BE(payload, n - 4) }
+    : fromStart;
+  // Prefer whichever candidate is a plausible free-space figure (0 .. 64 MiB).
+  const plausible = (v) => Number.isFinite(v) && v >= 0 && v <= 64 * 1024 * 1024;
+  const pick = plausible(fromStart.reportedBytes) && !plausible(fromEnd.reportedBytes)
+    ? fromStart
+    : plausible(fromEnd.reportedBytes) && !plausible(fromStart.reportedBytes)
+      ? fromEnd
+      : fromStart;
+  return { ...pick, rawLength: n, fromStart, fromEnd };
 }
 
 export function isFitProStoragePacket(pkt) {

@@ -274,11 +274,15 @@ class BadgeSession {
           `hw=${this.disInfo?.hardware || '?'} fw=${this.disInfo?.firmware || '?'})`,
           'info',
         );
-        if (this.connected && this.isKnownBg02V15) {
+        // Ask every FitPro device for storage. The x3 ball answers 0x20/4
+        // (SuperBand reads 1.17 MB from it), it just needs retries and a
+        // tolerant parser. This used to be gated on the exact BG02 V1.5
+        // identity, so the ball was never even asked.
+        if (this.connected) {
           try {
-            await this.refreshFitProStorage({ timeoutMs: 5000 });
+            await this.refreshFitProStorage({ timeoutMs: 4000 });
           } catch (e) {
-            this._log(`BG02 storage read unavailable: ${e.message}`, 'warn');
+            this._log(`Storage read unavailable: ${e.message}`, 'warn');
           }
         }
       }
@@ -446,26 +450,59 @@ class BadgeSession {
 
   /** BG02-only read: FitPro 0x20/4, not the Baji DEVICE_INFO command. */
   async refreshFitProStorage({ timeoutMs = 5000 } = {}) {
-    if (!this.isKnownBg02V15) throw new Error('BG02 V1.5 storage probe only');
-    const waiting = this._waitFor((p) => isFitProStoragePacket(p), {
-      timeoutMs,
-      label: 'FITPRO_20_04_RESPONSE',
-    });
-    try {
-      await this.write(buildFitProStorageRequest(), 'FITPRO_20_04_STORAGE');
-    } catch (e) {
-      waiting.catch(() => {});
-      throw e;
+    // Was gated to the exact BG02 V1.5 identity. The x3 ball reports
+    // hardware LJ733_MB_V1.1 so it never qualified - yet SuperBand reads
+    // 1.17 MB from the same ball via this exact 0x20/4 request. Any FitPro
+    // dial31 device may answer; ask and parse whatever comes back.
+    if (this.protocolMode !== 'fitpro') {
+      throw new Error('Storage probe needs a FitPro dial31 device');
     }
-    const pkt = await waiting;
-    const info = parseFitProStorageResponse(pkt.payload);
-    if (!info) throw new Error('Invalid BG02 0x20/4 payload (expected 8 bytes)');
-    this.fitProStorage = info;
-    const raw = Array.from(pkt.payload, (v) => v.toString(16).padStart(2, '0')).join('');
-    this._log(`BG02 0x20/4: raw=${raw} first=${info.word0} candidateFree=${info.reportedBytes} bytes`, 'info');
-    this._emit('storageinfo', { info, provisional: true, raw });
-    this.hub._emitSnapshot();
-    return info;
+
+    // SuperBand itself typically needs several attempts before the ball
+    // answers, so retry rather than failing on the first silence.
+    const attempts = 4;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+      const waiting = this._waitFor((p) => isFitProStoragePacket(p), {
+        timeoutMs,
+        label: 'FITPRO_20_04_RESPONSE',
+      });
+      try {
+        await this.write(buildFitProStorageRequest(), 'FITPRO_20_04_STORAGE');
+      } catch (e) {
+        waiting.catch(() => {});
+        throw e;
+      }
+      let pkt = null;
+      try {
+        pkt = await waiting;
+      } catch (e) {
+        lastErr = e;
+        this._log(
+          `0x20/4 storage attempt ${attempt}/${attempts} timed out (${e.message})`,
+          'warn',
+        );
+        if (attempt < attempts) await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      const info = parseFitProStorageResponse(pkt.payload);
+      if (!info) {
+        lastErr = new Error('Invalid 0x20/4 payload');
+        if (attempt < attempts) await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      this.fitProStorage = info;
+      const raw = Array.from(pkt.payload, (v) => v.toString(16).padStart(2, '0')).join('');
+      this._log(
+        `0x20/4 storage (attempt ${attempt}): raw=${raw} len=${info.rawLength} ` +
+        `word0=${info.word0} candidateFree=${info.reportedBytes} bytes`,
+        'info',
+      );
+      this._emit('storageinfo', { info, provisional: true, raw });
+      this.hub._emitSnapshot();
+      return info;
+    }
+    throw lastErr || new Error('Storage probe returned nothing after retries');
   }
 
   /**
