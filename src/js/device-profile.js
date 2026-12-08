@@ -79,6 +79,7 @@ export function resolveBadgeProfile(snapshot = {}) {
  */
 export function imageMatchesBadge(prepared, profile, snapshot = {}) {
   if (!prepared) return false;
+  // BG02 badges are a fixed 240x240 panel.
   if (profile.bg02) {
     if (snapshot.protocolMode !== 'fitpro' ||
         prepared.width !== 240 || prepared.height !== 240) return false;
@@ -87,5 +88,13 @@ export function imageMatchesBadge(prepared, profile, snapshot = {}) {
     // It requires exact V1.5 board identity and reported algorithm 4.
     return prepared.format === 'jpeg444' && profile.jpegExperimentSupported;
   }
-  return prepared.format === profile.format;
+  // Generic FitPro devices (x3 balls etc.): accept whatever size and format the
+  // resolved profile asked for. Comparing against profile.format alone blocked
+  // video (MJPEG AVI is staged as jpeg444 frames at the device size) and any
+  // device whose reported size differs from the 360x360 fallback.
+  if (prepared.format !== profile.format) return false;
+  if (Number.isFinite(profile.width) && Number.isFinite(profile.height)) {
+    return prepared.width === profile.width && prepared.height === profile.height;
+  }
+  return true;
 }

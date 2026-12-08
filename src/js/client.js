@@ -676,7 +676,8 @@ class BadgeSession {
         throw new Error('Only the BG02 AVI video dial type can override picture mode');
       }
       if (dialType === 1) {
-        if (!this.isKnownBg02V15) throw new Error('AVI requires the known BG02 V1.5 hardware');
+        // dial type 1 = MJPEG AVI. Only validate the container; do not gate on
+        // BG02 V1.5 identity, which blocked x3 ball video uploads entirely.
         inspectBg02MjpegAvi(fileBytes);
       }
       const expectJpeg = dialType === 2;
@@ -828,8 +829,11 @@ class BadgeSession {
    * Keep separate from transferFile/Photo to preserve picture behavior.
    */
   async transferVideoAvi(bytes, { onProgress = null } = {}) {
-    if (this.protocolMode !== 'fitpro' || !this.isKnownBg02V15) {
-      throw new Error('AVI upload is only enabled for the verified BG02 V1.5');
+    // Any FitPro dial31 device can take a dial-type-1 AVI: BG02 badges and x3
+    // balls use the same WatchTheme push path. The old isKnownBg02V15 gate
+    // blocked every ball upload even though transport is identical.
+    if (this.protocolMode !== 'fitpro') {
+      throw new Error('AVI upload needs a connected FitPro dial31 device');
     }
     const avi = inspectBg02MjpegAvi(bytes);
     if (avi.seconds > 5) {

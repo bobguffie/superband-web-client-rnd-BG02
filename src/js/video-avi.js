@@ -112,11 +112,14 @@ export function muxBg02MjpegAvi(jpegFrames, {
   height = BG02_VIDEO.HEIGHT,
   fps = BG02_VIDEO.FPS,
 } = {}) {
-  if (!Number.isInteger(width) || width !== 240 || height !== 240 ||
+  if (!Number.isInteger(width) || !Number.isInteger(height) ||
+      width < 16 || height < 16 || width > 1024 || height > 1024 ||
       ![3, 2, 1, 0.5].includes(fps) ||
       !Array.isArray(jpegFrames) || jpegFrames.length < 1 ||
       jpegFrames.length / fps > BG02_VIDEO.MAX_EXPERIMENTAL_SECONDS) {
-    throw new Error('BG02 AVI requires 240x240 MJPEG, 0.5/1/2/3fps, maximum 30 seconds');
+    throw new Error(
+      'MJPEG AVI requires 16-1024px square-ish dimensions, 0.5/1/2/3fps, max 30 seconds',
+    );
   }
   let maxFrame = 0;
   for (const f of jpegFrames) {
@@ -195,11 +198,15 @@ export function inspectBg02MjpegAvi(input) {
     }
   };
   parseChunks(12, Math.min(b.length, read(4) + 8));
-  if (width !== 240 || height !== 240 || ![0.5, 1, 2, 3].includes(fps) ||
+  const sizeOk = Number.isInteger(width) && Number.isInteger(height) &&
+    width >= 16 && height >= 16 && width <= 1024 && height <= 1024;
+  if (!sizeOk || ![0.5, 1, 2, 3].includes(fps) ||
       !mjpegStream || foundFrames < 1 ||
       foundFrames / fps > BG02_VIDEO.MAX_EXPERIMENTAL_SECONDS ||
       (declaredFrames && declaredFrames !== foundFrames)) {
-    throw new Error('Expected 240x240 MJPEG AVI (0.5/1/2/3fps, up to 30s)');
+    throw new Error(
+      'Expected MJPEG AVI (16-1024px, 0.5/1/2/3fps, up to 30s)',
+    );
   }
   return {
     width, height, fps,

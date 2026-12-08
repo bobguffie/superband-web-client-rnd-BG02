@@ -124,6 +124,22 @@ export function bindVideo({ client, log, toast, $ }) {
     els.upload.disabled = true;
   }
 
+  /**
+   * Output size for the currently connected device. BG02 badges are fixed at
+   * 240x240; x3 balls report 360x360. Falls back to the 240 constant.
+   */
+  function activeVideoSize() {
+    try {
+      const snap = window.bobBadgeActiveSnapshot ? window.bobBadgeActiveSnapshot() : null;
+      const w = Number(snap && snap.dialWidth);
+      const h = Number(snap && snap.dialHeight);
+      if (Number.isFinite(w) && Number.isFinite(h) && w >= 16 && h >= 16 && w <= 1024 && h <= 1024) {
+        return { width: w, height: h };
+      }
+    } catch (e) { /* fall through */ }
+    return {};
+  }
+
   function selection() {
     if (!source) return null;
     const start = Number(els.start.value);
@@ -240,8 +256,10 @@ export function bindVideo({ client, log, toast, $ }) {
     // Conversion may be done offline; only actual send needs known BG02 V1.5.
     els.section.hidden = false;
     const profile = resolveBadgeProfile(snapshot);
-    const supportedBadge = profile.bg02 && snapshot?.storageProbeSupported &&
-      snapshot?.protocolMode === 'fitpro' && snapshot?.connected;
+    // Uploadable if the device speaks FitPro dial31 and is connected.
+    // BG02 badges additionally report storage; x3 balls do not, so requiring a
+    // storage probe blocked video upload on balls entirely.
+    const supportedBadge = snapshot?.protocolMode === 'fitpro' && snapshot?.connected;
     const idle = !working && !uploading && !client.anyTransferring;
     cropEditor.setDisabled(!idle);
     const aviOriginal = source?.kind === 'avi';
@@ -465,10 +483,13 @@ export function bindVideo({ client, log, toast, $ }) {
     }
     els.outputFrame.src = result.thumbnail;
     els.outputFrame.hidden = false;
+    const kb = result.bytes.length / 1024;
+    const sizeWarn = kb > 900 ? '  ⚠ large for x3' : kb > 300 ? '  (bigger than SuperBand ~105 KB)' : '';
     els.exactSize.textContent = 'AVI: ' + formatBytes(result.bytes.length) +
       ' (' + result.bytes.length.toLocaleString() + ' bytes)' +
+      ' · ' + result.info.width + '×' + result.info.height +
       ' · ' + result.info.frames + ' frames at ' +
-      result.info.fps + ' fps / ' + fmtTime(result.info.seconds);
+      result.info.fps + ' fps / ' + fmtTime(result.info.seconds) + sizeWarn;
     const durationWarning = result.info.seconds > BG02_VIDEO.VERIFIED_SECONDS;
     const unverifiedFps = ![1,3].includes(result.info.fps);
     els.status.textContent = durationWarning
@@ -496,7 +517,7 @@ export function bindVideo({ client, log, toast, $ }) {
     working = true;
     clearOutput();
     refresh();
-    progress(0, 'Decoding and encoding 240×240 MJPEG frames…');
+    progress(0, 'Decoding and encoding MJPEG frames…');
     try {
       const result = source.kind === 'avi' ? {
         bytes: source.aviBytes,
@@ -506,6 +527,7 @@ export function bindVideo({ client, log, toast, $ }) {
         sourceName: source.name,
       } : await convertVideoToBg02Avi(source, {
         ...selected,
+        ...activeVideoSize(),
         signal: controller.signal,
         onProgress: ({ percent, frame, total }) =>
           progress(percent, 'Encoding frame ' + frame + ' / ' + total),
@@ -553,7 +575,7 @@ export function bindVideo({ client, log, toast, $ }) {
         els.optimizeRates.value==='compare');
       const baselineKey=original.fps+':'+original.quality;
       const baseline=await convertVideoToBg02Avi(source,{
-        ...original,signal:controller.signal,
+        ...original,...activeVideoSize(),signal:controller.signal,
         onProgress:({percent})=>progress(percent/Math.max(1,profiles.length),
           'Measuring AVI baseline at '+original.fps+' fps…'),
       });
@@ -568,7 +590,7 @@ export function bindVideo({ client, log, toast, $ }) {
         let convertedTrial=null;
         try {
           convertedTrial=await convertVideoToBg02Avi(source,{
-            ...original,
+            ...activeVideoSize(),...original,
             fps:profile.fps,quality:profile.quality,
             holdSeconds:Number(els.gifHold.value)/profile.fps,
             signal:controller.signal,
@@ -712,9 +734,11 @@ export function bindVideo({ client, log, toast, $ }) {
   async function upload() {
     if (!converted || working || uploading || client.anyTransferring) return;
     const snap = client.getSnapshot();
-    if (!snap.connected || !snap.storageProbeSupported ||
-        snap.protocolMode !== 'fitpro') {
-      notify('Connect your verified BG02 V1.5 before uploading AVI.', 'err');
+    // Any connected FitPro-dial31 device can receive an AVI: BG02 badges and
+    // x3 balls both use the dial31 push path. Only BG02 additionally reports
+    // storage, so requiring that probe blocked every ball upload.
+    if (!snap.connected || snap.protocolMode !== 'fitpro') {
+      notify('Connect a badge or ball before uploading video.', 'err');
       return;
     }
     const item = converted;
@@ -729,16 +753,23 @@ export function bindVideo({ client, log, toast, $ }) {
     uploading = true;
     refresh();
     try {
-      progress(1, 'Checking available BG02 storage…');
+      progress(1, 'Checking available storage…');
+      // BG02 V1.5 reports free storage via 0x20/4. Other FitPro devices (x3
+      // balls) do not implement that probe, so a missing figure means
+      // "unknown", not "no space". Only block when we actually know the limit.
       let free = snap.freeStorage;
       try {
         const latest = await client.refreshFitProStorage({ timeoutMs: 5000 });
         free = latest.reportedBytes;
       } catch (e) {
-        log({ msg: 'Video storage preflight unavailable: ' + e.message, level: 'warn' });
-        throw new Error('Cannot verify free storage before video transfer');
+        log({
+          msg: 'Storage preflight unavailable (' + e.message +
+            ') - sending anyway, size is unverified.',
+          level: 'warn',
+        });
+        free = null;
       }
-      if (item.info.estimatedAllocationBytes > free) {
+      if (Number.isFinite(free) && item.info.estimatedAllocationBytes > free) {
         throw new Error(
           'Video likely needs ' + formatBytes(item.info.estimatedAllocationBytes) +
           ' but only ' + formatBytes(free) + ' is available. Choose Low or a shorter clip.',

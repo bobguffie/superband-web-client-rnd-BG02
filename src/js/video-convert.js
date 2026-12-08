@@ -232,6 +232,8 @@ export async function convertVideoToBg02Avi(source, {
   sharedCrop = defaultVideoCrop(),
   frameCropOverrides = null,
   quality = 'medium',
+  width = BG02_VIDEO.WIDTH,
+  height = BG02_VIDEO.HEIGHT,
   onProgress = () => {},
   signal = null,
 } = {}) {
@@ -259,7 +261,7 @@ export async function convertVideoToBg02Avi(source, {
   if (fit !== 'cover' && fit !== 'contain') throw new Error('Unknown picture fit');
   const total = plan.frameCount;
   const canvas = document.createElement('canvas');
-  canvas.width = BG02_VIDEO.WIDTH; canvas.height = BG02_VIDEO.HEIGHT;
+  canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false });
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -302,7 +304,7 @@ export async function convertVideoToBg02Avi(source, {
     if (i % 5 === 4) await wait(0);
   }
   abortIf(signal);
-  const bytes = muxBg02MjpegAvi(frameBytes, { fps });
+  const bytes = muxBg02MjpegAvi(frameBytes, { width, height, fps });
   const info = inspectBg02MjpegAvi(bytes);
   return { bytes, info, thumbnail, quality, loop, plan,
     referenceFrames, sourceName: source.name };

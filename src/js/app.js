@@ -19,6 +19,12 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 const client = new SuperBandClient();
+
+// Expose the active device snapshot so sibling modules (video-ui.js) can size
+// their output to the connected device: BG02 badge = 240x240, x3 ball = 360x360.
+window.bobBadgeActiveSnapshot = () => {
+  try { return client.getSnapshot(); } catch (e) { return null; }
+};
 let prepared = null;
 let transferring = false;
 let activeProfileKey = null;
