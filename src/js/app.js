@@ -1280,7 +1280,7 @@ function applyVersionLabel(version, builtAt = null) {
   a.href = REPO_URL;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
-  a.textContent = `Badge Manager v${version}`;
+  a.textContent = `BobBadge Studio v${version}`;
   el.appendChild(a);
   if (builtAt) {
     el.appendChild(document.createTextNode(` · ${builtAt}`));
@@ -1311,6 +1311,6 @@ initBuildMeta();
 syncConnectionChrome();
 updatePushChecklist();
 log({
-  msg: 'Badge Manager ready. Connect a badge to select its display dimensions and image format.',
+  msg: 'BobBadge Studio ready. Connect a badge to select its display dimensions and image format.',
   level: 'info',
 });
