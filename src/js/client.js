@@ -118,11 +118,14 @@ class BadgeSession {
         (this.protocolMode === 'fitpro' ? 'FitPro dial31' : this.protocolMode === 'baji' ? 'Baji' : null),
       protocolMode: this.protocolMode,
       battery: this.battery,
-      freeStorage: baji.freeStorage ?? (bg02 ? this.fitProStorage?.reportedBytes : null) ?? null,
-      storageCapacity: baji.storageCapacity ?? null,
+      // The 0x20/4 probe now runs on every FitPro dial31 device, so surface its
+      // result regardless of BG02 identity. Previously gated on bg02 and the
+      // x3 ball showed 'Free —' even though the read had succeeded.
+      freeStorage: baji.freeStorage ?? this.plausibleFreeBytes(),
+      storageCapacity: baji.storageCapacity ?? this.fitProStorage?.totalBytes ?? null,
       freeStorageSource: baji.freeStorage != null ? 'baji' :
-        bg02 && this.fitProStorage ? 'fitpro-0x20/4-provisional' : null,
-      storageProbeSupported: bg02,
+        this.fitProStorage ? 'fitpro-0x20/4-provisional' : null,
+      storageProbeSupported: Boolean(bg02 || this.fitProStorage),
       maxFileSize: baji.maxFileSize ?? null,
       features: baji.features || null,
       mediaId: this.mediaId,
@@ -449,6 +452,23 @@ class BadgeSession {
   }
 
   /** BG02-only read: FitPro 0x20/4, not the Baji DEVICE_INFO command. */
+  /**
+   * Free bytes we are willing to show. The 0x20/4 reply from BG02 badges is
+   * unreliable - SuperBand itself cannot read badge storage, and the second
+   * u32 can be a sentinel/garbage value that unsigned-decodes to nonsense
+   * (~344 KB from 0xFFFFFFF8 style payloads). Reject implausible figures
+   * rather than presenting a made-up number to a child.
+   */
+  plausibleFreeBytes() {
+    const info = this.fitProStorage;
+    if (!info) return null;
+    const v = Number(info.reportedBytes);
+    if (!Number.isFinite(v)) return null;
+    if (v < 0) return null;
+    if (v > 64 * 1024 * 1024) return null;
+    return v;
+  }
+
   async refreshFitProStorage({ timeoutMs = 5000 } = {}) {
     // Was gated to the exact BG02 V1.5 identity. The x3 ball reports
     // hardware LJ733_MB_V1.1 so it never qualified - yet SuperBand reads
