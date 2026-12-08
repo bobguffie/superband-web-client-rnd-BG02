@@ -57,12 +57,53 @@ export function inspectRu50(bytes) {
   return { width, height, headerSize, payloadLength, flags, totalBytes: bytes.length };
 }
 
-/** True if the advertised identity is one of the known LJ733/BG02 variants. */
+/**
+ * True only for the BG02 badge family we have actually verified: LJ733 board
+ * revisions V1.1/V1.5, advertising a BG02/LJ733 name.
+ *
+ * Deliberately NARROW. The x3 memory balls advertise hardware "L7733_MB_V1.1"
+ * (L, not J) and run V34980 firmware. An earlier loose check matched any
+ * "..._V1.1", which classified the balls as BG02: that forced 240x240, locked
+ * the format to RU50, and then blocked upload because the same device was not
+ * a known V1.5 identity. Anything not matched here falls through to the
+ * generic FitPro path, which uses the device's own reported dial size.
+ */
 export function looksLikeBg02(snapshot) {
-  const identity = [
-    snapshot?.name, snapshot?.model, snapshot?.manufacturer, snapshot?.hardware,
-  ].filter(Boolean).join(' ');
-  return /\bBG02\b/i.test(identity) || /LJ733_MB_V1\.(?:1|5)\b/i.test(identity);
+  const name = String(snapshot?.name || '').trim();
+  const hardware = String(snapshot?.hardware || '').trim();
+  const model = String(snapshot?.model || '').trim();
+  const manufacturer = String(snapshot?.manufacturer || '').trim();
+  const firmware = String(snapshot?.firmware || snapshot?.software || '').trim();
+
+  // NOTE: the x3 memory ball reports the SAME hardware string as a working
+  // BG02 badge: "LJ733_MB_V1.1" (confirmed from a live BLE log, fw V34980).
+  // Hardware and manufacturer therefore cannot separate them. Firmware is the
+  // only reliable discriminator: BG02 builds are V35xxx, the x3 is V34xxx.
+  // Do NOT try to reject the ball by board name.
+
+  // Verified BG02 hardware revisions.
+  const isLj733 = /\bLJ733_MB_V1\.(?:1|5)\b/i.test(hardware) ||
+    /\bLJ733_MB_V1\.(?:1|5)\b/i.test(model);
+
+  const namedBg02 = /\bBG02\b/i.test(name) ||
+    /^LJ733(?:$|[_-])/i.test(name);
+
+  // If firmware is reported, require the BG02 V35xxx series when the hardware
+  // string is ambiguous. V34980 is the x3 ball firmware, not a BG02 build.
+  // Firmware is the ONLY reliable badge/ball discriminator:
+  //   BG02 badge  -> V35922
+  //   x3 ball     -> V34980
+  if (firmware) {
+    if (/^V34/i.test(firmware)) return false;      // x3 ball series
+    if (/^V35/i.test(firmware) && isLj733) return true;  // confirmed BG02 build
+    if (/^V\d{5}/i.test(firmware) && !/^V35/i.test(firmware)) return false;
+  }
+
+  if (isLj733) return true;
+
+  // Name says BG02 but hardware is unknown: keep treating it as BG02 so the
+  // verified badges keep working if a revision reports an empty hardware field.
+  return namedBg02 && !hardware;
 }
 
 /**

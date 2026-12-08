@@ -54,8 +54,13 @@ export function looksLikeFitProBadge(name) {
   const n = String(name);
   // BG02 advertises a short GAP name on production V35922; not just
   // LJ733_V1_BadgeOK. Skipping this led to a pointless Baji request timeout.
+  // "x3" and similar short names are the memory-ball devices: they speak the
+  // same FitPro dialect but are NOT badges. Include them here so they take the
+  // fitpro path (and therefore get a dial-info probe) rather than timing out
+  // on Baji device-info first.
   return /^(BJ|DG)/i.test(n) ||
     /^BG02(?:$|[_-])/i.test(n) ||
+    /^x\d+$/i.test(n) ||
     /BadgeOK|SuperBand|_V\d/i.test(n);
 }
 
@@ -363,7 +368,10 @@ export function describeFitProDial(info) {
 export function dialChunkSize(info, maxWriteLength = 512) {
   const fromDev =
     info?.shortPkgLength > 0 ? Number(info.shortPkgLength) : FitPro.ANDROID_DEFAULT_CHUNK;
-  const attCap = Math.max(20, (Number(maxWriteLength) || 512) - FitPro.DATA_FRAME_OVERHEAD);
+  // ATT payload ceiling for this connection. Keep a small safety margin: a
+  // frame that exactly fills the MTU leaves no room for the controller to add
+  // its own headers, and some stacks silently truncate it.
+  const attCap = Math.max(20, (Number(maxWriteLength) || 512) - FitPro.DATA_FRAME_OVERHEAD - 4);
   const want = Number.isFinite(fromDev) && fromDev >= 1 ? fromDev : FitPro.ANDROID_DEFAULT_CHUNK;
   return Math.min(want, attCap);
 }

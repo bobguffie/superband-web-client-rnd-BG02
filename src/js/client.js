@@ -260,13 +260,21 @@ class BadgeSession {
       await this._fitProHandshake();
       // Unlike BJ-1, BG02 V1.5 returned dial-info and 0x20/4 in our actual
       // Android btsnoop. Never auto-probe other FitPro badge revisions.
-      if (this.isKnownBg02V15 && this.connected) {
+      // Query dial-info on every FitPro device, not just verified BG02 V1.5.
+      // It is the only reliable source of true screen dimensions; non-BG02
+      // devices (e.g. x3 balls) silently fell back to 360x360 before this.
+      if (this.connected) {
         try {
           await this.refreshDialInfo({ timeoutMs: 5000 });
         } catch (e) {
-          this._log(`BG02 dial-info read unavailable: ${e.message}`, 'warn');
+          this._log(`Dial-info read unavailable: ${e.message}`, 'warn');
         }
-        if (this.connected) {
+        this._log(
+          `Device kind: ${this.isKnownBg02V15 ? 'BG02 badge' : 'generic FitPro'} (` +
+          `hw=${this.disInfo?.hardware || '?'} fw=${this.disInfo?.firmware || '?'})`,
+          'info',
+        );
+        if (this.connected && this.isKnownBg02V15) {
           try {
             await this.refreshFitProStorage({ timeoutMs: 5000 });
           } catch (e) {
@@ -285,10 +293,26 @@ class BadgeSession {
     } catch (e) {
       this.protocolMode = 'fitpro';
       this._log(
-        `Baji device info unavailable (${e.message}) — FitPro dial path (no dial-info probe)`,
+        `Baji device info unavailable (${e.message}) — falling back to FitPro dial path`,
         'warn',
       );
       if (this.connected) await this._fitProHandshake();
+
+      // Probe dial-info here too. This is the branch an x3 memory ball takes
+      // (its GAP name is just "x3"), and dial-info is the only way to learn
+      // its true screen size and encoding algorithm.
+      if (this.connected) {
+        try {
+          await this.refreshDialInfo({ timeoutMs: 5000 });
+        } catch (err) {
+          this._log(`Dial-info read unavailable: ${err.message}`, 'warn');
+        }
+      }
+      this._log(
+        `Device kind: generic FitPro (` +
+        `hw=${this.disInfo?.hardware || '?'} fw=${this.disInfo?.firmware || '?'})`,
+        'info',
+      );
     }
     this.hub._emitSnapshot();
     return this.getSnapshot();
@@ -714,11 +738,13 @@ class BadgeSession {
           : fileBlob.slice(start, end);
         const seq = i + 1;
         await this.write(buildDialDataChunk(seq, slice), `DIAL_DATA[${seq}]`, writeOpts);
+        this._log(`  sent chunk ${seq}/${totalChunks} (${slice.length}B), awaiting ACK ${FitPro.STATUS_CHUNK_BASE + seq}`, 'info');
         await this._waitDialStatus(FitPro.STATUS_CHUNK_BASE + seq, {
           timeoutMs: FitPro.ACK_TIMEOUT_MS,
           label: `DIAL_CHUNK_ACK(${FitPro.STATUS_CHUNK_BASE + seq})`,
           poll: true,
         });
+        this._log(`  ACK ok for chunk ${seq}`, 'ok');
         const pct = 5 + Math.round(((i + 1) / totalChunks) * 90);
         onProgress?.(pct, i + 1, totalChunks);
         this._emit('transfer', { phase: 'chunk', index: i, total: totalChunks, percent: pct });

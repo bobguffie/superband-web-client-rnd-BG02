@@ -97,6 +97,15 @@
         <div class="grid">
           <section class="section picture-section">
             <h2>Choose and upload a picture</h2>
+            <div class="device-kind-row" id="deviceKindRow" hidden>
+              <span class="device-kind-label">This device is a</span>
+              <div class="device-kind-toggle" role="group" aria-label="Device type">
+                <button type="button" class="kind-btn" data-kind="auto" id="kindAuto" aria-pressed="true">Auto</button>
+                <button type="button" class="kind-btn" data-kind="badge" id="kindBadge" aria-pressed="false">Badge (BG02)</button>
+                <button type="button" class="kind-btn" data-kind="ball" id="kindBall" aria-pressed="false">Ball (x3)</button>
+              </div>
+              <span class="device-kind-hint" id="deviceKindHint"></span>
+            </div>
             <p class="lead">
               <span id="imageFormatHelp">Connect a badge to choose the right image format and size.</span>
             </p>
@@ -659,6 +668,7 @@
     </div>
 
     <div class="toast" id="toast" hidden></div>
+    <script src="js/devicetype.js"></script>
     <script src="js/kidsafe-v6.js"></script>
     <script type="module" src="js/app.js?v=20261208f"></script>
   </body>

@@ -13,8 +13,27 @@ export const FALLBACK_SIZE = { width: 360, height: 360 };
 const validDimension = (v) => Number.isInteger(Number(v)) && Number(v) >= 16 &&
   Number(v) <= 1024;
 
+/**
+ * Manual device-type override, set from the UI toggle.
+ * 'auto' = trust detection, 'badge' = force BG02 path, 'ball' = force generic.
+ */
+export function getDeviceKindOverride() {
+  try {
+    return localStorage.getItem('bbs.deviceKind') || 'auto';
+  } catch (e) {
+    return 'auto';
+  }
+}
+
+export function setDeviceKindOverride(kind) {
+  try { localStorage.setItem('bbs.deviceKind', kind); } catch (e) {}
+}
+
 export function resolveBadgeProfile(snapshot = {}) {
-  const bg02 = looksLikeBg02(snapshot);
+  const override = getDeviceKindOverride();
+  let bg02 = looksLikeBg02(snapshot);
+  if (override === 'badge') bg02 = true;
+  else if (override === 'ball') bg02 = false;
   const protocolMode = snapshot?.protocolMode || 'unknown';
   const reportedWidth = validDimension(snapshot?.dialWidth) ? Number(snapshot.dialWidth) : null;
   const reportedHeight = validDimension(snapshot?.dialHeight) ? Number(snapshot.dialHeight) : null;
@@ -31,6 +50,7 @@ export function resolveBadgeProfile(snapshot = {}) {
 
   return {
     id: bg02 ? 'bg02' : (protocolMode === 'baji' ? 'baji' : 'fitpro-generic'),
+    kindOverride: override,
     bg02,
     width,
     height,
