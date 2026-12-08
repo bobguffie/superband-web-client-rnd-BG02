@@ -198,32 +198,45 @@
 
   // Re-label device chips and the glance "Name" row from stored nicknames.
   function paintNames() {
-    document.querySelectorAll('.device-chip').forEach(function (chip) {
-      var id = chip.dataset.id;
-      if (!id) return;
-      var nick = nameFor(id);
-      var nameEl = chip.querySelector('.chip-name');
-      if (!nameEl) return;
-      if (nick) {
-        var wasActive = nameEl.textContent.indexOf('\u00b7 active') !== -1;
-        nameEl.textContent = nick + (wasActive ? ' \u00b7 active' : '');
-      }
+    // Guard: a paint must never trigger another paint. mutate() only runs when
+    // the DOM actually needs changing, and the observer is debounced.
+    if (paintNames.busy) return;
+    paintNames.busy = true;
+    try {
+      document.querySelectorAll('.device-chip').forEach(function (chip) {
+        var id = chip.dataset.id;
+        if (!id) return;
+        var nameEl = chip.querySelector('.chip-name');
+        if (!nameEl) return;
 
-      // Always show an obvious rename control on every chip
-      if (!chip.querySelector('.chip-rename')) {
-        var rn = document.createElement('button');
-        rn.type = 'button';
-        rn.className = 'chip-rename';
-        rn.title = 'Rename this badge';
-        rn.textContent = 'Rename';
-        rn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          renameBadge(id);
-        });
-        chip.appendChild(rn);
-      }
-    });
+        var nick = nameFor(id);
+        if (nick) {
+          var want = nick + (chip.classList.contains('active') ? ' \u00b7 active' : '');
+          if (nameEl.textContent !== want) nameEl.textContent = want;
+        }
+
+        // Exactly one rename control per chip, added only if missing.
+        if (!chip.querySelector('.chip-rename')) {
+          var rn = document.createElement('button');
+          rn.type = 'button';
+          rn.className = 'chip-rename';
+          rn.title = 'Rename this badge';
+          rn.textContent = 'Rename';
+          (function (deviceId) {
+            rn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              ev.preventDefault();
+              renameBadge(deviceId);
+            });
+          })(id);
+          chip.appendChild(rn);
+        }
+      });
+    } finally {
+      paintNames.busy = false;
+    }
   }
+
 
   /* ---------- boot ---------- */
   function boot() {
@@ -237,11 +250,22 @@
       });
     }
 
-    // Keep names painted as devices connect / disconnect
+    // Repaint names when devices connect/disconnect, but never from inside a
+    // mutation callback: paintNames() appends nodes into #deviceChips, which
+    // would re-trigger the observer and spin the main thread solid.
     var chips = document.getElementById('deviceChips');
     if (chips) {
-      var mo = new MutationObserver(function () { paintNames(); });
-      mo.observe(chips, { childList: true, subtree: true });
+      var scheduled = false;
+      var mo = new MutationObserver(function () {
+        if (scheduled) return;
+        scheduled = true;
+        window.setTimeout(function () {
+          scheduled = false;
+          paintNames();
+        }, 60);
+      });
+      // childList only - do NOT observe subtree, we mutate inside it
+      mo.observe(chips, { childList: true });
     }
 
     paintNames();
