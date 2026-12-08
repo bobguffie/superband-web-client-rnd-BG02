@@ -14,6 +14,7 @@
     "@types/bun": "latest"
   },
   "dependencies": {
-    "fflate": "^0.8.3"
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4"
   }
 }

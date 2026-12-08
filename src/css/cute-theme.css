@@ -295,3 +295,151 @@ textarea:focus {
   border-radius: 999px;
 }
 *::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- Kid-safe / admin mode ---- */
+.admin-only { display: revert; }
+
+body:not(.admin-mode) [data-admin-block],
+body:not(.admin-mode) #tabAdvancedBtn {
+  display: none !important;
+}
+
+.tab-admin {
+  margin-left: auto;
+  font-size: 0.8rem;
+  opacity: 0.65;
+  border: 1px dashed var(--line) !important;
+  padding: 0.35rem 0.9rem !important;
+}
+
+.tab-admin:hover { opacity: 1; }
+
+body.admin-mode .tab-admin {
+  border-color: rgba(52, 211, 153, 0.6) !important;
+  color: #a7f3d0;
+  opacity: 1;
+}
+
+/* Rename pencil on device chips */
+.device-chip { position: relative; }
+
+.chip-rename {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.device-chip:hover .chip-rename { opacity: 1; }
+
+.chip-rename:hover {
+  background: var(--pink);
+  color: #14122b;
+  border-color: var(--pink);
+}
+
+/* Friendlier empty-state hint for kids */
+body:not(.admin-mode) .hint.crop-tip { display: none; }
+
+
+/* Rename control: always visible, obvious */
+.chip-rename {
+  position: static;
+  width: auto;
+  height: auto;
+  margin-left: 0.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 1;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.chip-rename:hover {
+  background: var(--pink);
+  color: #14122b;
+  border-color: var(--pink);
+}
+
+.device-chip { position: relative; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.15rem; }
+
+
+/* ---------- non-blocking modal (replaces window.prompt) ---------- */
+.bbs-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 18, 0.72);
+  backdrop-filter: blur(6px);
+  padding: 1rem;
+}
+
+.bbs-modal {
+  width: min(420px, 100%);
+  background: linear-gradient(165deg, #1e1b4b, #121a30);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  border-radius: 22px;
+  padding: 1.5rem;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.95);
+  animation: bbs-pop 0.16s ease-out;
+}
+
+@keyframes bbs-pop {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.bbs-modal h3 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-brand);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.bbs-modal-msg {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.bbs-modal-input {
+  width: 100%;
+  font-size: 1rem;
+  padding: 0.7rem 0.9rem !important;
+  margin-bottom: 0.5rem;
+}
+
+.bbs-modal-err {
+  margin: 0 0 0.5rem;
+  color: #ff9fb0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.bbs-modal-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+

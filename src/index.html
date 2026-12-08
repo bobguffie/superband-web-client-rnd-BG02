@@ -85,8 +85,11 @@
         <button type="button" class="tab" role="tab" aria-selected="false" data-tab="video">
           Video &amp; GIF
         </button>
-        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="advanced">
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="advanced" id="tabAdvancedBtn" hidden>
           Advanced
+        </button>
+        <button type="button" class="tab tab-admin" id="btnAdminUnlock" title="Grown-ups only">
+          Grown-ups
         </button>
       </div>
 
@@ -123,7 +126,7 @@
                   <button data-need-conn disabled id="btnPushAll" hidden>Push to all</button>
                 </div>
               </div>
-              <div class="row">
+              <div class="row admin-only" data-admin-block>
                 <label class="field" id="dialWidthOption">
                   Width
                   <input id="dialW" type="number" value="360" min="16" max="1024" />
@@ -141,10 +144,10 @@
                   </select>
                 </label>
               </div>
-              <label class="check" id="roundMaskOption"
+              <label class="check admin-only" data-admin-block id="roundMaskOption"
                 ><input type="checkbox" id="roundMask" checked /> Round screen mask</label
               >
-              <label class="check" id="allocMediaOption"
+              <label class="check admin-only" data-admin-block id="allocMediaOption"
                 ><input type="checkbox" id="allocMedia" checked /> Allocate media ID</label
               >
               <section id="pictureCodecControls" class="picture-codec-controls" hidden>
@@ -199,10 +202,10 @@
                 <p id="pictureCompareStatus" class="hint" role="status">These previews decode the actual bytes prepared for the badge. JPEG 4:4:4 has been tested on BG02 V1.5.</p>
               </section>
               <div class="row">
-                <button type="button" id="pictureSaveProject" disabled>Save picture project</button>
-                <button type="button" id="pictureOpenProject">Open picture project…</button>
+                <button class="admin-only" data-admin-block type="button" id="pictureSaveProject" disabled>Save picture project</button>
+                <button class="admin-only" data-admin-block type="button" id="pictureOpenProject">Open picture project…</button>
                 <input id="pictureProjectFile" type="file" accept=".zip,application/zip" hidden />
-                <button type="button" id="pictureDownloadPrepared" disabled>Download prepared picture</button>
+                <button class="admin-only" data-admin-block type="button" id="pictureDownloadPrepared" disabled>Download prepared picture</button>
               </div>
               <p class="hint">Projects are portable ZIP files containing the source image and crop/format settings. Saving or opening a project never changes the badge.</p>
               <p class="lead" id="imageMeta">No image selected.</p>
@@ -289,7 +292,7 @@
               </div>
             </div>
           </section>
-          <section id="bg02LibrarySection" class="section bg02-library" hidden>
+          <section id="bg02LibrarySection" class="section bg02-library admin-only" data-admin-block hidden>
             <h2>BG02 media diagnostics <small>Read-only experiment</small></h2>
             <p class="lead">The legacy Baji media-list/delete commands do not apply to FitPro/Dial31. This panel reads only BG02 commands already observed in the SuperBand app.</p>
             <div class="row">
@@ -327,8 +330,8 @@
               <div class="row">
                 <input class="file-input" id="videoInput" type="file" accept=".gif,image/gif,video/*,.mp4,.webm,.mov,.avi" />
                 <button type="button" id="videoPick">Choose GIF or video</button>
-                <button type="button" id="videoSaveProject" disabled>Save video/GIF project</button>
-                <button type="button" id="videoOpenProject">Open video/GIF project…</button>
+                <button class="admin-only" data-admin-block type="button" id="videoSaveProject" disabled>Save video/GIF project</button>
+                <button class="admin-only" data-admin-block type="button" id="videoOpenProject">Open video/GIF project…</button>
                 <input id="videoProjectFile" type="file" accept=".zip,application/zip" hidden />
                 <span id="videoSourceDetails" class="muted">No video selected</span>
               </div>
@@ -656,6 +659,7 @@
     </div>
 
     <div class="toast" id="toast" hidden></div>
-    <script type="module" src="js/app.js?v=20261208e"></script>
+    <script src="js/kidsafe-v5.js"></script>
+    <script type="module" src="js/app.js?v=20261208f"></script>
   </body>
 </html>
